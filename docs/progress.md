@@ -227,3 +227,48 @@ response.ok и структуры, хук useCourses, select в форме со�
 
 ### Коммит ЛР 7
 `Lab 7: complete database workflow and filters`
+
+
+## ЛР 8 — Node API и экран сводки
+
+### Результат
+- Отдельный пакет `backend/` (Express + TypeScript, ESM, сборка в `dist`), свой `package.json` и `package-lock.json`.
+  Версии согласованы с frontend: TypeScript ~6.0, типы Node 22.
+- `GET /api/health` → `{ "status": "ok" }`.
+- `POST /api/summary/assignments` — сводка по присланному набору: active, completed, overdue.
+  Расчёт в чистой функции `calculateAssignmentSummary(items, today)` (`backend/src/summary.ts`).
+- Проверка JSON во время выполнения (`parseSummaryBody`): объект, `items` — массив до 500 элементов,
+  допустимые `status` и `dueDate` (`YYYY-MM-DD` или `null`); иначе 400.
+- CORS только для `FRONTEND_ORIGIN`, `express.json` с лимитом 100 КБ.
+- Неверный JSON → 400 `INVALID_JSON`; неизвестный kind/маршрут → 404; прочие ошибки → 500 без stack trace.
+- Frontend: `VITE_API_BASE_URL`, сервис `services/summary.ts`, панель `components/SummaryPanel.tsx`
+  на странице списка: «ещё не рассчитывали» / «считаем…» / результат или ошибка; устаревший результат помечается.
+- Контракт API — `docs/api.md`. API не читает Supabase и ничего не сохраняет (путь через БД — ЛР 9).
+
+### Порты и переменные
+| Процесс | Команда | Порт | Переменные |
+|---|---|---|---|
+| backend | `cd backend && npm run dev` | 3000 | `PORT`, `FRONTEND_ORIGIN` (`backend/.env`, необязательно) |
+| frontend | `cd frontend && npm run dev` | 5173 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_API_BASE_URL` (`frontend/.env.local`) |
+
+### Автоматические проверки (`cd backend && npm test`)
+- пустой набор → `{ active: 0, completed: 0, overdue: 0 }`;
+- срок «сегодня» не просрочен, выполненное не считается просроченным;
+- задание без срока не просрочено;
+- неверные тела (не объект, нет items, неверный status/дата, 501 элемент) → HttpError 400;
+- HTTP: health 200, сводка 200 + CORS-заголовок, неверные поля 400, сломанный JSON 400, неизвестный kind и маршрут 404.
+
+### Сценарий проверки вручную
+1. Запустить backend и frontend в разных терминалах.
+2. Открыть http://localhost:3000/api/health → `{"status":"ok"}`.
+3. «Мои задания» → «Рассчитать»; в Network — `POST http://localhost:3000/api/summary/assignments`, ответ `{ data: ... }`.
+4. Изменить задание (статус или срок) → вернуться к списку → «Рассчитать» → числа изменились.
+   Применить фильтр → старый результат помечен «устарел».
+5. Пустой список → все нули; задание со сроком на сегодня не считается просроченным.
+6. curl с неверным JSON и неверными полями → 400 (команды — в `docs/api.md`).
+7. http://localhost:3000/api/unknown → 404.
+8. Остановить backend (Ctrl+C) → «API сводки недоступен…»; создание и редактирование заданий работают.
+9. `backend`: `npm run typecheck`, `npm test`, `npm run build`; `frontend`: `npm run build`.
+
+### Коммит ЛР 8
+`Lab 8: add summary API`

@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { AssignmentCard } from '../components/AssignmentCard'
 import { AssignmentFiltersForm } from '../components/AssignmentFiltersForm'
 import { ListStatus } from '../components/ListStatus'
+import { SummaryPanel } from '../components/SummaryPanel'
 import { useAssignments } from '../hooks/useAssignments'
 import { useCourses } from '../hooks/useCourses'
 import {
@@ -52,6 +53,12 @@ export function AssignmentsPage({ userId }: AssignmentsPageProps) {
         courses={courses}
         pending={pending}
         onApply={setAppliedFilters}
+      />
+
+      {/* --- ЛР 8: сводка по текущему списку, расчёт на backend API --- */}
+      <SummaryPanel
+        items={load.status === 'success' ? load.data : null}
+        filtered={hasFilters}
       />
 
       {/* --- ЛР 6: загрузка и ошибка с «Повторить» --- */}

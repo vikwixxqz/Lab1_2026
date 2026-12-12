@@ -721,3 +721,75 @@ section > h1 {
   gap: 12px;
   justify-items: start;
 }
+
+/* ===== ЛР 8: панель сводки ===== */
+.summary-panel {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+}
+
+.summary-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.summary-header h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.summary-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.summary-stats.is-stale {
+  opacity: 0.45;
+}
+
+.summary-stat {
+  display: grid;
+  gap: 2px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #eef2ff;
+  text-align: center;
+}
+
+.summary-stat .stat-value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: #4338ca;
+}
+
+.summary-stat .stat-label {
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.summary-overdue {
+  background: #fef2f2;
+}
+
+.summary-overdue .stat-value {
+  color: #b91c1c;
+}
+
+.summary-stale {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #92400e;
+}
+
+.summary-panel .placeholder {
+  margin: 0;
+}

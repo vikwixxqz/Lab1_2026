@@ -9,7 +9,8 @@
 Позже появятся фильтры, личный аккаунт и серверная сводка.
 
 ## Стек
-React + TypeScript + Vite + React Router + Supabase (supabase-js, Auth)
+- Frontend: React + TypeScript + Vite + React Router + Supabase (supabase-js, Auth)
+- Backend (ЛР 8): Node.js + TypeScript + Express — папка `backend/`
 
 ## Версия Node
 22.21.0
@@ -21,9 +22,14 @@ React + TypeScript + Vite + React Router + Supabase (supabase-js, Auth)
    `supabase/migrations/202612120001_assignments_course_link.sql`.
 2. Создайте `frontend/.env.local` по образцу `frontend/.env.example` со значениями из Dashboard (Connect / Settings → API Keys).
 
-Переменные окружения (значения не хранятся в репозитории):
+Переменные окружения frontend (значения не хранятся в репозитории):
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
+- `VITE_API_BASE_URL` — адрес backend, локально `http://localhost:3000` (ЛР 8)
+
+Переменные окружения backend (необязательны, файл `backend/.env` по образцу `backend/.env.example`):
+- `PORT` — порт API, по умолчанию `3000`
+- `FRONTEND_ORIGIN` — адрес frontend для CORS, по умолчанию `http://localhost:5173`
 
 Во frontend допустим только publishable key. 
 
@@ -64,19 +70,45 @@ React + TypeScript + Vite + React Router + Supabase (supabase-js, Auth)
   Справочник общий и не удаляется через интерфейс.
 - При ошибке сети форма сохраняет введённые данные, кнопка «Сохранить» снова доступна.
 
+## Сводка через собственный API (ЛР 8)
+- На странице «Мои задания» есть панель «Сводка»: кнопка «Рассчитать» отправляет текущий список
+  (только `status` и `dueDate`) на `POST /api/summary/assignments`.
+- Сервер возвращает: активные, выполненные, просроченные (срок раньше сегодняшней даты и не «Готово»).
+- После изменения списка (фильтры, повторная загрузка) результат помечается устаревшим.
+- Если backend остановлен, панель сообщает, что API недоступен; работа с заданиями через Supabase продолжается.
+- Контракт API: [docs/api.md](docs/api.md).
+
 ## Схема данных
 | Таблица | Назначение | Ключ | Связь | Доступ |
 |---|---|---|---|---|
 | `courses` | справочник курсов | `id text` (PK) | — | публичный, только чтение (anon, authenticated) |
 | `assignments` | задания пользователя | `id uuid` (PK) | `course_id → courses.id`, `owner_id → auth.users.id` (по умолчанию `auth.uid()`) | личные; только владелец (4 политики RLS) |
 
-## Запуск
-Из корня скачанного проекта:
+## Запуск (два процесса — два терминала)
+Терминал 1 — backend (порт 3000):
+```bash
+cd backend
+npm ci
+npm run dev
+```
+Проверка: http://localhost:3000/api/health → `{"status":"ok"}`
+
+Терминал 2 — frontend (порт 5173):
 ```bash
 cd frontend
 npm ci
 npm run dev
 ```
+
+## Проверки backend
+Из папки backend:
+```bash
+npm run typecheck
+npm test
+npm run build
+npm start
+```
+`npm test` собирает проект и запускает проверки функции сводки и HTTP-входа (200 / 400 / 404).
 
 ## Проверка сборки 
 Остановите dev через Ctrl+C. Выполните в frontend: 
