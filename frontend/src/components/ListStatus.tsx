@@ -1,14 +1,20 @@
-import type { AssignmentsLoad } from '../types/assignment'
+import type { LoadState } from '../types/assignment'
 
-type ListStatusProps = {
-  load: AssignmentsLoad
+type ListStatusProps<T> = {
+  load: LoadState<T>
   onRetry: () => void
+  loadingText?: string
 }
 
-// --- ЛР 6: общее отображение загрузки и ошибки личного списка
-export function ListStatus({ load, onRetry }: ListStatusProps) {
-  if (load.status === 'idle' || load.status === 'loading') {
-    return <p className="placeholder" role="status">Загружаем задания…</p>
+// --- ЛР 6: общее отображение загрузки и ошибки ---
+// --- ЛР 7: ошибка — отдельное состояние с кнопкой повтора ---
+export function ListStatus<T>({ load, onRetry, loadingText }: ListStatusProps<T>) {
+  if (load.status === 'loading') {
+    return (
+      <p className="placeholder" role="status">
+        {loadingText ?? 'Загружаем задания…'}
+      </p>
+    )
   }
   if (load.status === 'error') {
     return (

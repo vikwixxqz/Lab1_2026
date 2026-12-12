@@ -1,39 +1,30 @@
 import { Link, useNavigate, useParams } from 'react-router'
 import { AssignmentForm } from '../components/AssignmentForm'
 import { ListStatus } from '../components/ListStatus'
-import type {
-  Assignment,
-  AssignmentDraft,
-  AssignmentsLoad,
-} from '../types/assignment'
+import { useAssignment } from '../hooks/useAssignments'
+import { updateAssignment } from '../services/assignments'
+import type { AssignmentDraft } from '../types/assignment'
 
 type EditAssignmentPageProps = {
-  assignments: Assignment[]
-  load: AssignmentsLoad
-  onRetry: () => void
-  onUpdate: (id: string, draft: AssignmentDraft) => Promise<void>
+  userId: string
 }
 
-export function EditAssignmentPage({
-  assignments,
-  load,
-  onRetry,
-  onUpdate,
-}: EditAssignmentPageProps) {
-  const { id } = useParams()
+export function EditAssignmentPage({ userId }: EditAssignmentPageProps) {
+  const { id = '' } = useParams()
   const navigate = useNavigate()
-  const assignment = assignments.find((item) => item.id === id)
+  // --- ЛР 7: запись загружается из Supabase по id ---
+  const { load, retry } = useAssignment(id, userId)
 
-  // --- ЛР 6: ждём загрузки личного списка ---
   if (load.status !== 'success') {
-    return <ListStatus load={load} onRetry={onRetry} />
+    return <ListStatus load={load} onRetry={retry} loadingText="Загружаем задание…" />
   }
+  const assignment = load.data
 
   if (!assignment) {
     return (
       <section className="details-empty">
         <h1>Задание не найдено</h1>
-        <p className="placeholder">Записи с таким id нет в списке.</p>
+        <p className="placeholder">Записи с таким адресом нет среди ваших заданий.</p>
         <Link to="/assignments" className="btn">
           К списку заданий
         </Link>
@@ -56,10 +47,11 @@ export function EditAssignmentPage({
       <AssignmentForm
         key={assignment.id}
         initialValues={initialValues}
-        // --- ЛР 6: изменение в Supabase ---
+        // --- ЛР 6–7: изменение в Supabase; карточка затем заново
+        // загружает сохранённую строку тем же select (шаг 9) ---
         onSave={async (draft) => {
-          await onUpdate(assignment.id, draft)
-          navigate(`/assignments/${assignment.id}`)
+          const saved = await updateAssignment(assignment.id, draft)
+          navigate(`/assignments/${saved.id}`)
         }}
         onCancel={() => navigate(`/assignments/${assignment.id}`)}
       />

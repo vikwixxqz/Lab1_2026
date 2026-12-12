@@ -663,3 +663,61 @@ section > h1 {
   gap: 10px;
   justify-items: start;
 }
+
+/* ===== ЛР 7: панель фильтров и пустые состояния ===== */
+.filter-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  align-items: end;
+  margin: 16px 0 20px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+}
+
+.filter-field {
+  display: grid;
+  gap: 6px;
+}
+
+.filter-field label {
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: #334155;
+}
+
+.filter-field select,
+.filter-field input {
+  padding: 9px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  font: inherit;
+  background: #fff;
+}
+
+.filter-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filter-status {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.85rem;
+  color: #64748b;
+}
+
+.task-list.is-pending {
+  opacity: 0.5;
+  transition: opacity 0.15s;
+}
+
+.empty-state {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}

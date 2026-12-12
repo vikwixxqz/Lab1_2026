@@ -1,13 +1,11 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ListStatus } from '../components/ListStatus'
-import type { Assignment, AssignmentsLoad } from '../types/assignment'
+import { useAssignment } from '../hooks/useAssignments'
+import { deleteAssignment } from '../services/assignments'
 
 type AssignmentDetailsPageProps = {
-  assignments: Assignment[]
-  load: AssignmentsLoad
-  onRetry: () => void
-  onDelete: (id: string) => Promise<void>
+  userId: string
 }
 
 const statusLabel = {
@@ -23,22 +21,20 @@ const priorityLabel = {
 } as const
 
 export function AssignmentDetailsPage({
-  assignments,
-  load,
-  onRetry,
-  onDelete,
+  userId,
 }: AssignmentDetailsPageProps) {
-  const { id } = useParams()
+  const { id = '' } = useParams()
   const navigate = useNavigate()
   // --- ЛР 6: удаление в Supabase ---
   const [pending, setPending] = useState(false)
   const [deleteError, setDeleteError] = useState('')
-  const assignment = assignments.find((item) => item.id === id)
+  // --- ЛР 7: карточка загружает свою запись тем же select (прямое открытие URL) ---
+  const { load, retry } = useAssignment(id, userId)
 
-  // --- ЛР 6: ждём загрузки личного списка ---
   if (load.status !== 'success') {
-    return <ListStatus load={load} onRetry={onRetry} />
+    return <ListStatus load={load} onRetry={retry} loadingText="Загружаем задание…" />
   }
+  const assignment = load.data
 
   if (!assignment) {
     return (
@@ -46,7 +42,7 @@ export function AssignmentDetailsPage({
         <div className="empty-icon">🔍</div>
         <h1>Задание не найдено</h1>
         <p className="placeholder">
-          Записи с таким id нет в списке. Возможно, оно было удалено.
+          Записи с таким адресом нет среди ваших заданий. Возможно, оно было удалено.
         </p>
         <Link to="/assignments" className="btn">
           К списку заданий
@@ -67,7 +63,7 @@ export function AssignmentDetailsPage({
           </span>
         </div>
         <h1>{assignment.title}</h1>
-        <p className="details-course">{assignment.course}</p>
+        <p className="details-course">{assignment.courseName}</p>
       </div>
 
       <div className="details-body">
@@ -93,7 +89,8 @@ export function AssignmentDetailsPage({
           </div>
           <div className="details-stat">
             <span className="stat-label">Курс</span>
-            <span className="stat-value">{assignment.course}</span>
+            {/* --- ЛР 7: название курса из связанного запроса --- */}
+            <span className="stat-value">{assignment.courseName}</span>
           </div>
         </div>
       </div>
@@ -117,7 +114,7 @@ export function AssignmentDetailsPage({
             setPending(true)
             setDeleteError('')
             try {
-              await onDelete(assignment.id)
+              await deleteAssignment(assignment.id)
               navigate('/assignments', { replace: true })
             } catch (error: unknown) {
               setDeleteError(

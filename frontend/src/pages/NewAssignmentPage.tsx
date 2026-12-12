@@ -1,10 +1,8 @@
 import { useNavigate } from 'react-router'
 import { AssignmentForm } from '../components/AssignmentForm'
+import { createAssignment } from '../services/assignments'
 import type { AssignmentDraft } from '../types/assignment'
 
-type NewAssignmentPageProps = {
-  onCreate: (draft: AssignmentDraft) => Promise<string>
-}
 
 const emptyAssignment: AssignmentDraft = {
   title: '',
@@ -15,13 +13,14 @@ const emptyAssignment: AssignmentDraft = {
   course: '',
 }
 
-export function NewAssignmentPage({ onCreate }: NewAssignmentPageProps) {
+export function NewAssignmentPage() {
   const navigate = useNavigate()
 
-  // --- ЛР 6: создание в Supabase, затем переход к карточке ---
+  // --- ЛР 6–7: создание в Supabase; переход только после ответа базы,
+  // карточка загружает сохранённую строку с названием курса ---
   async function handleSave(draft: AssignmentDraft) {
-    const id = await onCreate(draft)
-    navigate(`/assignments/${id}`)
+    const created = await createAssignment(draft)
+    navigate(`/assignments/${created.id}`)
   }
 
   return (

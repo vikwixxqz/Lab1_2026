@@ -17,7 +17,8 @@ React + TypeScript + Vite + React Router + Supabase (supabase-js, Auth)
 ## Настройка Supabase
 1. В SQL Editor проекта Supabase выполните по порядку:
    `supabase/migrations/202611210001_initial_schema.sql`, `supabase/seed.sql`,
-   `supabase/migrations/202611210002_assignments_owner_policies.sql`.
+   `supabase/migrations/202611210002_assignments_owner_policies.sql`,
+   `supabase/migrations/202612120001_assignments_course_link.sql`.
 2. Создайте `frontend/.env.local` по образцу `frontend/.env.example` со значениями из Dashboard (Connect / Settings → API Keys).
 
 Переменные окружения (значения не хранятся в репозитории):
@@ -49,6 +50,19 @@ React + TypeScript + Vite + React Router + Supabase (supabase-js, Auth)
 - `courses` читают все (anon и authenticated), изменять не может никто из клиентов.
 - `assignments` читает, создаёт, изменяет и удаляет только владелец: четыре политики RLS
   с условием `auth.uid() = owner_id`. anon прав на таблицу не имеет.
+
+## Поиск и связь с курсом (ЛР 7)
+- Список, карточка и редактирование получают задание вместе с курсом **одним запросом**
+  (`select(..., courses(id, name))`); в карточке и списке показывается название курса.
+- Фильтры передаются в запрос Supabase (не скрывают уже загруженные данные):
+  - **Курс** — `course_id = <id>`;
+  - **Срок до** — `due_date <= <дата>`;
+  - **Статус** — `status = <значение>` (первый фильтр из ЛР 3).
+- Поля меняют черновик фильтра, запрос выполняется по кнопке «Применить»; «Сбросить» возвращает все записи.
+- «Заданий пока нет» — у пользователя нет записей; «Совпадений нет» — записи есть, но не подходят под фильтры.
+- Удаление курса, который используется заданиями, запрещено (`ON DELETE RESTRICT`).
+  Справочник общий и не удаляется через интерфейс.
+- При ошибке сети форма сохраняет введённые данные, кнопка «Сохранить» снова доступна.
 
 ## Схема данных
 | Таблица | Назначение | Ключ | Связь | Доступ |
