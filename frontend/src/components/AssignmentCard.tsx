@@ -36,7 +36,7 @@ export function AssignmentCard({ assignment }: AssignmentCardProps) {
       <p className="card-desc">{assignment.description}</p>
 
       <div className="card-footer">
-        {/* --- ЛР 7: название курса из связанного запроса --- */}
+        {/* --- ЛР 7: показывается название курса вместо его id --- */}
         <span className="card-course">{assignment.courseName}</span>
         <span className="card-date">до {assignment.dueDate}</span>
       </div>

@@ -12,14 +12,16 @@ type EditAssignmentPageProps = {
 export function EditAssignmentPage({ userId }: EditAssignmentPageProps) {
   const { id = '' } = useParams()
   const navigate = useNavigate()
-  // --- ЛР 7: запись загружается из Supabase по id ---
+  // --- ЛР 7: запись для редактирования загружается из Supabase по id ---
   const { load, retry } = useAssignment(id, userId)
 
+  // ЛР 7: пока запись грузится или ошибка — показываем статус
   if (load.status !== 'success') {
     return <ListStatus load={load} onRetry={retry} loadingText="Загружаем задание…" />
   }
   const assignment = load.data
 
+  // ЛР 3: записи нет; ЛР 7: в том числе чужая (RLS её скрывает)
   if (!assignment) {
     return (
       <section className="details-empty">
@@ -47,8 +49,8 @@ export function EditAssignmentPage({ userId }: EditAssignmentPageProps) {
       <AssignmentForm
         key={assignment.id}
         initialValues={initialValues}
-        // --- ЛР 6–7: изменение в Supabase; карточка затем заново
-        // загружает сохранённую строку тем же select (шаг 9) ---
+        // ЛР 6: сохранение изменений в Supabase
+        // ЛР 7: переход на карточку только после ответа базы (шаг 9)
         onSave={async (draft) => {
           const saved = await updateAssignment(assignment.id, draft)
           navigate(`/assignments/${saved.id}`)

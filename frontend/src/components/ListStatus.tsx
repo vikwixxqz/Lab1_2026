@@ -6,8 +6,8 @@ type ListStatusProps<T> = {
   loadingText?: string
 }
 
-// --- ЛР 6: общее отображение загрузки и ошибки ---
-// --- ЛР 7: ошибка — отдельное состояние с кнопкой повтора ---
+// --- ЛР 6: показывает «Загружаем…» или ошибку с кнопкой «Повторить» ---
+// --- ЛР 7: работает с любым LoadState и принимает свой текст загрузки ---
 export function ListStatus<T>({ load, onRetry, loadingText }: ListStatusProps<T>) {
   if (load.status === 'loading') {
     return (

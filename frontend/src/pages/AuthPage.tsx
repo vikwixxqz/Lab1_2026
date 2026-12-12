@@ -8,6 +8,7 @@ import type { AuthState } from '../hooks/useAuth'
 
 type Mode = 'signin' | 'signup'
 
+// ЛР 6: куда вернуться после входа (страница, с которой перенаправили)
 function getFrom(state: unknown): string {
   if (
     typeof state === 'object' && state !== null &&
@@ -24,6 +25,7 @@ export function AuthPage({ auth }: { auth: AuthState }) {
   const location = useLocation()
   const from = getFrom(location.state)
 
+  // ЛР 6: режим формы и её состояние (идёт запрос, ошибка, сообщение)
   const [mode, setMode] = useState<Mode>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -31,10 +33,12 @@ export function AuthPage({ auth }: { auth: AuthState }) {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
 
+  // ЛР 6: вошедшего пользователя сразу отправляем к списку
   if (auth.status === 'authenticated') {
     return <Navigate to={from} replace />
   }
 
+  // ЛР 6: переключение «Вход» / «Регистрация» (пароль и ошибки очищаются)
   function switchMode(next: Mode) {
     setMode(next)
     setPassword('')
@@ -52,7 +56,7 @@ export function AuthPage({ auth }: { auth: AuthState }) {
       setError('Укажите email.')
       return
     }
-    // Правило учебного проекта: не меньше 8 символов, буквы и цифры
+    // ЛР 6: проверка пароля до запроса — не меньше 8 символов, буквы и цифры
     if (mode === 'signup' &&
       (password.length < 8 || !/[A-Za-zА-Яа-я]/.test(password) || !/\d/.test(password))) {
       setError('Пароль: не меньше 8 символов, хотя бы одна буква и одна цифра.')

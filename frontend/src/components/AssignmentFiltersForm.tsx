@@ -1,5 +1,5 @@
-// ===== ЛР 7: панель фильтров (шаг 7) =====
-// Черновик фильтров меняется при вводе, запрос — только по кнопке «Применить»
+// ===== ЛР 7: панель фильтров списка заданий (шаг 7) =====
+// Поля меняют только черновик; запрос уходит по кнопке «Применить»
 
 import { useState } from 'react'
 import type { FormEvent } from 'react'
@@ -15,13 +15,16 @@ type Props = {
 }
 
 export function AssignmentFiltersForm({ value, courses, pending, onApply }: Props) {
+  // ЛР 7: черновик фильтров (ещё не применён)
   const [draft, setDraft] = useState<AssignmentFilters>(value)
 
+  // ЛР 7: «Применить» — передаёт черновик странице, она делает запрос
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     onApply({ ...draft })
   }
 
+  // ЛР 7: «Сбросить» — очищает поля и сразу загружает все записи
   function reset() {
     setDraft(emptyAssignmentFilters)
     onApply(emptyAssignmentFilters)
@@ -29,6 +32,7 @@ export function AssignmentFiltersForm({ value, courses, pending, onApply }: Prop
 
   return (
     <form className="filter-panel" onSubmit={submit} aria-label="Фильтры заданий">
+      {/* ЛР 7: фильтр по курсу (значения из справочника ЛР 5) */}
       <div className="filter-field">
         <label htmlFor="filter-course">Курс</label>
         <select
@@ -49,6 +53,7 @@ export function AssignmentFiltersForm({ value, courses, pending, onApply }: Prop
         </select>
       </div>
 
+      {/* ЛР 7: фильтр «Срок до» — задания со сроком не позже даты */}
       <div className="filter-field">
         <label htmlFor="filter-due">Срок до</label>
         <input
@@ -59,6 +64,7 @@ export function AssignmentFiltersForm({ value, courses, pending, onApply }: Prop
         />
       </div>
 
+      {/* ЛР 3: фильтр по статусу; ЛР 7: перенесён в панель и в запрос к БД */}
       <div className="filter-field">
         <label htmlFor="filter-status">Статус</label>
         <select
@@ -92,6 +98,7 @@ export function AssignmentFiltersForm({ value, courses, pending, onApply }: Prop
         </button>
       </div>
 
+      {/* ЛР 7: сообщение, пока выполняется запрос */}
       {pending && (
         <p className="filter-status" role="status">
           Выполняем запрос…

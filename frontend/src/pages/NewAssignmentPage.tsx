@@ -16,8 +16,8 @@ const emptyAssignment: AssignmentDraft = {
 export function NewAssignmentPage() {
   const navigate = useNavigate()
 
-  // --- ЛР 6–7: создание в Supabase; переход только после ответа базы,
-  // карточка загружает сохранённую строку с названием курса ---
+  // ЛР 6: создание задания в Supabase
+  // ЛР 7: вызывается сервис напрямую; переход на карточку только после ответа базы
   async function handleSave(draft: AssignmentDraft) {
     const created = await createAssignment(draft)
     navigate(`/assignments/${created.id}`)

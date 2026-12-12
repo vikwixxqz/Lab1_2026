@@ -25,17 +25,19 @@ export function AssignmentDetailsPage({
 }: AssignmentDetailsPageProps) {
   const { id = '' } = useParams()
   const navigate = useNavigate()
-  // --- ЛР 6: удаление в Supabase ---
+  // --- ЛР 6: состояние удаления (идёт запрос / ошибка) ---
   const [pending, setPending] = useState(false)
   const [deleteError, setDeleteError] = useState('')
-  // --- ЛР 7: карточка загружает свою запись тем же select (прямое открытие URL) ---
+  // --- ЛР 7: карточка сама загружает запись из БД (работает при прямом открытии ссылки) ---
   const { load, retry } = useAssignment(id, userId)
 
+  // ЛР 7: пока запись грузится или ошибка — показываем статус
   if (load.status !== 'success') {
     return <ListStatus load={load} onRetry={retry} loadingText="Загружаем задание…" />
   }
   const assignment = load.data
 
+  // ЛР 2: записи нет; ЛР 7: в том числе чужая (RLS её скрывает)
   if (!assignment) {
     return (
       <section className="details-empty">
@@ -63,6 +65,7 @@ export function AssignmentDetailsPage({
           </span>
         </div>
         <h1>{assignment.title}</h1>
+        {/* ЛР 7: название курса вместо id */}
         <p className="details-course">{assignment.courseName}</p>
       </div>
 
@@ -105,6 +108,7 @@ export function AssignmentDetailsPage({
         <Link to={`/assignments/${assignment.id}/edit`} className="btn">
           Редактировать
         </Link>
+        {/* ЛР 3: удаление с подтверждением; ЛР 6: в Supabase, кнопка блокируется на время запроса */}
         <button
           type="button"
           className="btn btn-danger"
@@ -114,6 +118,7 @@ export function AssignmentDetailsPage({
             setPending(true)
             setDeleteError('')
             try {
+              // ЛР 7: удаление напрямую через сервис
               await deleteAssignment(assignment.id)
               navigate('/assignments', { replace: true })
             } catch (error: unknown) {

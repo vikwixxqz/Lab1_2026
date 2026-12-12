@@ -16,18 +16,21 @@ type AssignmentsPageProps = {
 }
 
 export function AssignmentsPage({ userId }: AssignmentsPageProps) {
-  // --- ЛР 7: применённые фильтры — источник истины для запроса ---
+  // --- ЛР 7: применённые фильтры — по ним строится запрос к БД ---
   const [appliedFilters, setAppliedFilters] =
     useState<AssignmentFilters>(emptyAssignmentFilters)
-  // Ключ формы фильтров: сброс из пустого состояния обновляет и поля формы
+  // ЛР 7: ключ формы фильтров — при сбросе из пустого состояния поля тоже очищаются
   const [formKey, setFormKey] = useState(0)
+  // ЛР 7: список загружается из Supabase с учётом фильтров
   const { load, retry } = useAssignments(appliedFilters, userId)
+  // ЛР 7: курсы из справочника для фильтра «Курс»
   const { load: coursesLoad } = useCourses()
   const courses = coursesLoad.status === 'success' ? coursesLoad.data : []
 
   const hasFilters = hasActiveFilters(appliedFilters)
   const pending = load.status === 'loading'
 
+  // ЛР 7: сброс фильтров из сообщения «Совпадений нет»
   function resetFilters() {
     setAppliedFilters(emptyAssignmentFilters)
     setFormKey((n) => n + 1)
@@ -42,6 +45,7 @@ export function AssignmentsPage({ userId }: AssignmentsPageProps) {
         </Link>
       </div>
 
+      {/* ЛР 7: панель фильтров (заменила фильтр статуса из ЛР 3) */}
       <AssignmentFiltersForm
         key={formKey}
         value={appliedFilters}
@@ -50,7 +54,8 @@ export function AssignmentsPage({ userId }: AssignmentsPageProps) {
         onApply={setAppliedFilters}
       />
 
-      {/* --- ЛР 7: различаем загрузку, ошибку, пустой список и «нет совпадений» (шаг 8) --- */}
+      {/* --- ЛР 6: загрузка и ошибка с «Повторить» --- */}
+      {/* --- ЛР 7: отдельно «Совпадений нет» (есть фильтр) и «Заданий пока нет» (шаг 8) --- */}
       {load.status === 'error' ? (
         <ListStatus load={load} onRetry={retry} />
       ) : load.data === null ? (
@@ -74,6 +79,7 @@ export function AssignmentsPage({ userId }: AssignmentsPageProps) {
           </div>
         )
       ) : (
+        // ЛР 7: при повторном запросе список приглушается
         <div className={pending ? 'task-list is-pending' : 'task-list'} aria-busy={pending}>
           {load.data.map((assignment) => (
             <AssignmentCard key={assignment.id} assignment={assignment} />

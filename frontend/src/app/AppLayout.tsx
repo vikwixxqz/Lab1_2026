@@ -33,6 +33,7 @@ export function AppLayout({ auth }: { auth: AuthState }) {
             Задания
           </NavLink>
           <NavLink to="/assignments/new">Создать</NavLink>
+          {/* ЛР 6: ссылка «Вход» только для гостя */}
           {auth.status === 'guest' && <NavLink to="/auth">Вход</NavLink>}
         </nav>
         {/* --- ЛР 6: email пользователя и кнопка выхода --- */}
