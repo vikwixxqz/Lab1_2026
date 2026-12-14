@@ -272,3 +272,55 @@ response.ok и структуры, хук useCourses, select в форме со�
 
 ### Коммит ЛР 8
 `Lab 8: add summary API`
+
+
+## ЛР 9 — React, Node и Supabase в одном сценарии
+
+### Результат
+- Backend: `@supabase/supabase-js` (той же версии, что во frontend), `backend/.env.example` с именами переменных;
+  проверка `SUPABASE_URL` и `SUPABASE_PUBLISHABLE_KEY` при старте (`src/config.ts`).
+- `src/auth.ts` — middleware `requireUser`: форма заголовка `Bearer`, `getUser(token)`, `{ token, userId }` в `res.locals`;
+  клиенту всегда безопасный 401.
+- `src/supabase.ts` — клиент проверки токенов и фабрика `createUserClient(token)`: новый клиент на каждый
+  запрос с опцией `accessToken`, без хранения сессии. Только publishable key.
+- `src/assignments.ts` — runtime-схема `parseCreateAssignment` (обрезка строк, длины, enum, дата, «Готово» требует
+  описание; `owner_id` → 400) и вставка с `owner_id` из проверенного `user.id`.
+- `POST /api/assignments` → 201 со строкой и курсом; `GET /api/summary?from&to` → сводка по БД
+  (постранично по 500, та же чистая функция ЛР 8, «сегодня» в `APP_TIME_ZONE`).
+- `mapSupabaseError`: FK/CHECK → 400, UNIQUE → 409, RLS → 403, отклонённый JWT → 401, прочее → 500 без SQL.
+- `POST /api/summary/:kind` ЛР 8 удалён (теперь 404).
+- Frontend: `services/api.ts` (`apiFetch` с Bearer token, `ApiError`), создание — `createAssignmentViaApi`,
+  сводка — `GET /api/summary` с периодом «С — По»; ошибки полей от API и сообщение «Сессия истекла» с
+  предложением войти снова; черновик сохраняется. Чтение, изменение и удаление — напрямую в Supabase под RLS.
+- Новых миграций нет: доступ обеспечивают политики ЛР 6 и связь ЛР 7.
+
+### Запуск
+1. `backend/.env` по образцу `backend/.env.example`: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` —
+   те же значения, что `VITE_SUPABASE_URL` и `VITE_SUPABASE_PUBLISHABLE_KEY` во `frontend/.env.local`.
+2. Терминал 1: `cd backend && npm run dev` (порт 3000). Терминал 2: `cd frontend && npm run dev` (порт 5173).
+
+### Автоматические проверки (`cd backend && npm test`, 22 проверки)
+- сводка: пустой набор, граница срока, задание без срока; «сегодня» по часовому поясу; корректный и неверные периоды;
+- создание: нормализация, `owner_id` → 400, ошибки полей, «Готово» без описания, не объект;
+- перевод ошибок Supabase в 400/401/403/409/500 без SQL в сообщении;
+- HTTP с поддельным Supabase: health 200; без токена POST и GET → 401; случайный токен → 401 без stack trace;
+  CORS разрешает Authorization; создание A → 201 с `owner_id` A; неверные поля / `owner_id` / нет курса → 400;
+  неверный период → 400; 20 параллельных запросов A и B — владельцы не перепутаны, сводки разные;
+  1203 строки → сводка учитывает все страницы; удалённый маршрут ЛР 8 и неизвестный путь → 404.
+
+### Сценарий двух аккаунтов (вручную)
+1. Без Authorization: `curl -i "http://localhost:3000/api/summary?from=2026-12-01&to=2026-12-31"` → 401;
+   то же с `-H "Authorization: Bearer random-string"` → 401 без stack trace.
+2. Войти как A, создать задание → в Network `POST http://localhost:3000/api/assignments`, ответ 201.
+3. Обновить страницу — задание на месте; в Supabase → Table Editor → `assignments` строка с `owner_id` A.
+4. «Рассчитать» сводку A за период → числа совпадают со списком; изменить срок/статус → «устарел» → пересчёт.
+5. Выйти, войти как B: список A не виден; создать задание B; сводка B отдельная.
+6. Подмена владельца: тело с `owner_id` A от имени B → 400 (проверено автоматическим тестом;
+   вручную — DevTools → Network → «Copy as fetch» запроса создания, добавить `"owner_id"` в body).
+7. Параллельные контексты: проверено тестом (20 одновременных запросов A и B).
+8. Остановить backend → создание и сводка сообщают «API недоступен»; просмотр, изменение и удаление работают.
+9. `backend`: `npm run typecheck`, `npm test`, `npm run build`, `npm start` + health;
+   `frontend`: `npm run build`.
+
+### Коммит ЛР 9
+`Lab 9: connect Node API to Supabase`

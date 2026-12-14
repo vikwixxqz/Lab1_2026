@@ -2,11 +2,22 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { AssignmentDraft } from '../types/assignment'
 import { useCourses } from '../hooks/useCourses'
+import { ApiError } from '../services/api'
 
 type AssignmentFormProps = {
   initialValues: AssignmentDraft
   onSave: (draft: AssignmentDraft) => Promise<void>
   onCancel: () => void
+}
+
+// ЛР 9: подписи полей для ошибок, которые вернул API
+const fieldLabels: Record<string, string> = {
+  courseId: 'Курс',
+  title: 'Название',
+  description: 'Описание',
+  status: 'Статус',
+  dueDate: 'Срок',
+  priority: 'Приоритет',
 }
 
 export function AssignmentForm(props: AssignmentFormProps) {
@@ -17,6 +28,9 @@ export function AssignmentForm(props: AssignmentFormProps) {
   // --- ЛР 6: асинхронное сохранение в Supabase (шаг 9) ---
   const [pending, setPending] = useState(false)
   const [submitError, setSubmitError] = useState('')
+  // --- ЛР 9: ошибки полей от API (400) и признак истёкшей сессии (401) ---
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [sessionExpired, setSessionExpired] = useState(false)
 
   // --- ЛР 4: справочник (как useTags в методичке) ---
   const { load, retry } = useCourses()
@@ -61,10 +75,18 @@ export function AssignmentForm(props: AssignmentFormProps) {
     try {
       setPending(true)
       setSubmitError('')
+      setFieldErrors({})
+      setSessionExpired(false)
       await props.onSave({ ...draft, title, description })
     } catch (error: unknown) {
+      // ЛР 6: при любой ошибке черновик остаётся в форме
       setSubmitError(error instanceof Error
         ? error.message : 'Не удалось сохранить запись.')
+      // ЛР 9: 400 — ошибки полей; 401 — предложение войти снова
+      if (error instanceof ApiError) {
+        setFieldErrors(error.fields)
+        setSessionExpired(error.status === 401)
+      }
     } finally {
       setPending(false)
     }
@@ -206,9 +228,26 @@ export function AssignmentForm(props: AssignmentFormProps) {
 
       {/* --- ЛР 6: ошибка сохранения в Supabase --- */}
       {submitError && (
-        <p className="form-error" role="alert">
-          {submitError}
-        </p>
+        <div className="form-error" role="alert">
+          <p>{submitError}</p>
+          {/* --- ЛР 9: ошибки отдельных полей от API --- */}
+          {Object.keys(fieldErrors).length > 0 && (
+            <ul className="field-errors">
+              {Object.entries(fieldErrors).map(([field, message]) => (
+                <li key={field}>
+                  {fieldLabels[field] ?? field}: {message}
+                </li>
+              ))}
+            </ul>
+          )}
+          {/* --- ЛР 9: сессия истекла — вход в новой вкладке, черновик здесь сохраняется --- */}
+          {sessionExpired && (
+            <p>
+              <a href="/auth" target="_blank" rel="noreferrer">Войти снова</a>
+              {' '}в новой вкладке, затем нажмите «Сохранить» ещё раз.
+            </p>
+          )}
+        </div>
       )}
 
       <div className="form-actions">

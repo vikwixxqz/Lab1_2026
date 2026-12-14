@@ -793,3 +793,30 @@ section > h1 {
 .summary-panel .placeholder {
   margin: 0;
 }
+
+/* ===== ЛР 9: период сводки и ошибки полей API ===== */
+.summary-range {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.summary-range .btn {
+  justify-self: start;
+}
+
+.summary-meta {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #64748b;
+}
+
+.form-error p {
+  margin: 0;
+}
+
+.field-errors {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}

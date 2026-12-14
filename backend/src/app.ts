@@ -1,43 +1,72 @@
 // ===== ЛР 8: Express-приложение — middleware, маршруты, обработчики 404/500 =====
 // Создаётся функцией, чтобы HTTP-тесты могли запустить его на свободном порту
+// ЛР 9: + проверка пользователя (requireUser), POST /api/assignments, GET /api/summary;
+//       временный POST /api/summary/:kind из ЛР 8 удалён
 
 import express from 'express'
 import type { ErrorRequestHandler } from 'express'
 import cors from 'cors'
 import { HttpError } from './errors.js'
-import { calculateAssignmentSummary, parseSummaryBody } from './summary.js'
+import type { AppConfig } from './config.js'
+import { createAuthClient, createUserClient } from './supabase.js'
+import { createRequireUser, getAuth } from './auth.js'
+import { insertAssignment, parseCreateAssignment } from './assignments.js'
+import {
+  calculateAssignmentSummary,
+  loadAllAssignmentsForSummary,
+  parseDateRange,
+  todayIn,
+} from './summary.js'
 
-export function createApp(frontendOrigin: string) {
+// ЛР 9: приложение получает настройки целиком (раньше — только frontendOrigin)
+export function createApp(config: Omit<AppConfig, 'port'>) {
   const app = express()
+
+  // ЛР 9: один клиент для проверки токенов; данные через него не читаются
+  const authClient = createAuthClient(config.supabaseUrl, config.supabasePublishableKey)
+  const requireUser = createRequireUser(authClient)
+  // ЛР 9: клиент Supabase для конкретного запроса с JWT пользователя
+  const userClient = (token: string) =>
+    createUserClient(config.supabaseUrl, config.supabasePublishableKey, token)
 
   // ЛР 8: CORS — браузер со страницы frontend может читать ответы API
   // (это не авторизация: curl и другие клиенты не блокируются)
+  // ЛР 9: разрешён заголовок Authorization для Bearer token
   app.use(cors({
-    origin: frontendOrigin,
+    origin: config.frontendOrigin,
     methods: ['GET', 'POST'],
-    allowedHeaders: ['Content-Type'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   }))
 
   // ЛР 8: разбор JSON-тела с ограничением размера
   app.use(express.json({ limit: '100kb' }))
 
-  // ЛР 8: проверка, что API запущен (значения окружения не возвращаются)
+  // ЛР 8: проверка, что API запущен (публичный, без токена)
   app.get('/api/health', (_request, response) => {
     response.status(200).json({ status: 'ok' })
   })
 
-  // ЛР 8: сводка по присланному набору заданий; поддерживается kind = assignments
-  // Данные не сохраняются и Supabase не читается (это появится в ЛР 9)
-  app.post('/api/summary/:kind', (request, response) => {
-    if (request.params.kind !== 'assignments') {
-      throw new HttpError(404, 'NOT_FOUND', 'Вид сводки не найден')
-    }
+  // ЛР 9: создание задания React → Node → Supabase
+  // проверка входа → клиент запроса → вставка с owner_id из проверенного токена → 201
+  app.post('/api/assignments', requireUser, async (request, response) => {
+    const input = parseCreateAssignment(request.body)
+    const { token, userId } = getAuth(response)
+    const supabase = userClient(token)
+    const data = await insertAssignment(supabase, userId, input)
+    response.status(201).json({ data })
+  })
 
-    const items = parseSummaryBody(request.body)
-    // ЛР 8: опорная дата — сегодня по UTC (правила часовых поясов — в ЛР 9)
-    const today = new Date().toISOString().slice(0, 10)
-    const data = calculateAssignmentSummary(items, today)
-    response.status(200).json({ data })
+  // ЛР 9: личная сводка по БД за период ?from=YYYY-MM-DD&to=YYYY-MM-DD
+  // сервер сам загружает строки (под RLS) и вызывает чистую функцию ЛР 8
+  app.get('/api/summary', requireUser, async (request, response) => {
+    const range = parseDateRange(request.query, todayIn(config.timeZone))
+    const { token } = getAuth(response)
+    const supabase = userClient(token)
+    const items = await loadAllAssignmentsForSummary(supabase, range)
+    const summary = calculateAssignmentSummary(items, range.today)
+    response.status(200).json({
+      data: { ...summary, total: items.length, from: range.from, to: range.to, today: range.today },
+    })
   })
 
   // ЛР 8: 404 для всех неизвестных маршрутов (после известных, до error handler)
@@ -51,7 +80,12 @@ export function createApp(frontendOrigin: string) {
   const errorHandler: ErrorRequestHandler = (error: unknown, _request, response, _next) => {
     if (error instanceof HttpError) {
       response.status(error.status).json({
-        error: { code: error.code, message: error.message },
+        error: {
+          code: error.code,
+          message: error.message,
+          // ЛР 9: ошибки отдельных полей, если есть
+          ...(error.fields ? { fields: error.fields } : {}),
+        },
       })
       return
     }

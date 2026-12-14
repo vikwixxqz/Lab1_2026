@@ -14,9 +14,11 @@ import type { AssignmentFilters } from '../services/assignments'
 
 type AssignmentsPageProps = {
   userId: string
+  // ЛР 9: access token для сводки через Node API
+  accessToken: string
 }
 
-export function AssignmentsPage({ userId }: AssignmentsPageProps) {
+export function AssignmentsPage({ userId, accessToken }: AssignmentsPageProps) {
   // --- ЛР 7: применённые фильтры — по ним строится запрос к БД ---
   const [appliedFilters, setAppliedFilters] =
     useState<AssignmentFilters>(emptyAssignmentFilters)
@@ -55,10 +57,11 @@ export function AssignmentsPage({ userId }: AssignmentsPageProps) {
         onApply={setAppliedFilters}
       />
 
-      {/* --- ЛР 8: сводка по текущему списку, расчёт на backend API --- */}
+      {/* --- ЛР 8: сводка, расчёт на backend API --- */}
+      {/* --- ЛР 9: сервер сам читает задания пользователя из БД за период --- */}
       <SummaryPanel
         items={load.status === 'success' ? load.data : null}
-        filtered={hasFilters}
+        accessToken={accessToken}
       />
 
       {/* --- ЛР 6: загрузка и ошибка с «Повторить» --- */}

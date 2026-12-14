@@ -1,8 +1,10 @@
 // ===== ЛР 6: сервис личных заданий в Supabase (CRUD) =====
 // ===== ЛР 7: добавлены связь с курсом, фильтры и загрузка одной записи =====
+// ===== ЛР 9: создание идёт через Node API (React → Node → Supabase) =====
 // Чужие строки скрывает RLS в базе (owner_id = auth.uid())
 
 import { supabase } from '../lib/supabase'
+import { apiFetch } from './api'
 import type {
   Assignment,
   AssignmentDraft,
@@ -34,7 +36,8 @@ export function hasActiveFilters(filters: AssignmentFilters): boolean {
 }
 
 // --- ЛР 6: строка таблицы assignments (имена столбцов БД) ---
-type AssignmentRow = {
+// --- ЛР 9: экспортируется — такую же строку возвращает POST /api/assignments ---
+export type AssignmentRow = {
   id: string
   owner_id: string
   course_id: string
@@ -57,7 +60,8 @@ const assignmentColumns = `
 
 // --- ЛР 6: строка БД (snake_case) → объект интерфейса (camelCase) ---
 // --- ЛР 7: + название курса; отсутствие курса — явная ошибка ---
-function fromRow(row: AssignmentRow): Assignment {
+// --- ЛР 9: экспортируется для ответа API ---
+export function fromRow(row: AssignmentRow): Assignment {
   // Связь обязательна: null означает несогласованные данные или неверный select
   if (!row.courses) {
     throw new Error(`Не найден курс «${row.course_id}» для задания «${row.title}».`)
@@ -149,20 +153,28 @@ export async function getAssignment(id: string): Promise<Assignment | null> {
   return data ? fromRow(data) : null
 }
 
-// --- ЛР 6: создание задания (owner_id подставляет база) ---
-// --- ЛР 7: возвращает сохранённую строку вместе с курсом ---
-export async function createAssignment(draft: AssignmentDraft): Promise<Assignment> {
-  const { data, error } = await supabase
-    .from('assignments')
-    .insert(toWrite(draft))
-    .select(assignmentColumns)
-    .single()
-    .overrideTypes<AssignmentRow, { merge: false }>()
-
-  if (error) throw describeError('Не удалось создать задание', error)
-  return fromRow(data)
+// --- ЛР 6: создание задания напрямую в Supabase (ЛР 6–8) ---
+// --- ЛР 9: заменено на POST /api/assignments через собственный API ---
+// Тело — только редактируемые поля; owner_id сервер берёт из проверенного токена
+export async function createAssignmentViaApi(
+  draft: AssignmentDraft,
+  accessToken: string,
+): Promise<Assignment> {
+  const row = await apiFetch<AssignmentRow>('/api/assignments', accessToken, {
+    method: 'POST',
+    body: JSON.stringify({
+      courseId: draft.course,
+      title: draft.title.trim(),
+      description: draft.description.trim(),
+      status: draft.status,
+      dueDate: draft.dueDate,
+      priority: draft.priority,
+    }),
+  })
+  return fromRow(row)
 }
 
+// ЛР 9: чтение, изменение и удаление пока идут напрямую в Supabase под RLS
 // --- ЛР 6: изменение задания по id ---
 // --- ЛР 7: возвращает сохранённую строку вместе с курсом (шаг 9) ---
 export async function updateAssignment(

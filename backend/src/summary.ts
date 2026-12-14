@@ -1,7 +1,11 @@
-// ===== ЛР 8: чистая функция сводки заданий и проверка входного JSON =====
+// ===== ЛР 8: чистая функция сводки заданий =====
 // Функция не знает об Express: получает данные и опорную дату, легко тестируется
+// ЛР 9: проверка JSON от браузера (parseSummaryBody) удалена вместе с POST /api/summary/:kind;
+//       добавлены период (from/to), «сегодня» в часовом поясе и загрузка строк из БД
 
-import { HttpError } from './errors.js'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { mapSupabaseError, validationError } from './errors.js'
+import { isCalendarDate } from './assignments.js'
 
 // ЛР 8: только поля, нужные расчёту (без title, owner_id и т. п.)
 export type SummaryAssignment = {
@@ -9,7 +13,7 @@ export type SummaryAssignment = {
   dueDate: string | null
 }
 
-// ЛР 8: показатели сводки — сервер считает их сам, готовые числа от браузера не принимаются
+// ЛР 8: показатели сводки — сервер считает их сам
 export type AssignmentSummary = {
   active: number // не выполнено (todo + in_progress)
   completed: number // выполнено (done)
@@ -18,6 +22,7 @@ export type AssignmentSummary = {
 
 // ЛР 8: расчёт сводки; today передаётся аргументом, чтобы тест границы был стабильным
 // Даты YYYY-MM-DD сравниваются как строки (одинаковый формат)
+// ЛР 9: без изменений — теперь получает строки, загруженные сервером из БД
 export function calculateAssignmentSummary(
   items: SummaryAssignment[],
   today: string,
@@ -32,52 +37,71 @@ export function calculateAssignmentSummary(
   }
 }
 
-// ЛР 8: ограничения учебного endpoint — не принимаем бесконечное тело
-export const MAX_ITEMS = 500
-const statuses = new Set(['todo', 'in_progress', 'done'])
-const isoDate = /^\d{4}-\d{2}-\d{2}$/
-
-// ЛР 8: календарная дата YYYY-MM-DD, которая реально существует (не 2026-02-31)
-function isCalendarDate(value: string): boolean {
-  if (!isoDate.test(value)) return false
-  const date = new Date(`${value}T00:00:00Z`)
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
+// ЛР 9: «сегодня» как календарная дата в часовом поясе приложения (не UTC)
+// en-CA форматирует дату как YYYY-MM-DD
+export function todayIn(timeZone: string, now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now)
 }
 
-// ЛР 8: проверка одного элемента во время выполнения (TypeScript этого не делает)
-function isSummaryAssignment(value: unknown): value is SummaryAssignment {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return false
-  }
-  const item = value as { status?: unknown; dueDate?: unknown }
-  return (
-    typeof item.status === 'string' &&
-    statuses.has(item.status) &&
-    (item.dueDate === null ||
-      (typeof item.dueDate === 'string' && isCalendarDate(item.dueDate)))
-  )
+// ЛР 9: период сводки по сроку сдачи; обе границы включаются (due_date — календарная дата)
+export type DateRange = {
+  from: string
+  to: string
+  today: string
 }
 
-// ЛР 8: разбор тела запроса — типизированный массив или безопасная ошибка 400
-export function parseSummaryBody(value: unknown): SummaryAssignment[] {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new HttpError(400, 'VALIDATION_ERROR', 'Ожидается JSON-объект')
+export const MAX_RANGE_DAYS = 366
+
+// ЛР 9: проверка query ?from=YYYY-MM-DD&to=YYYY-MM-DD
+// Нужны обе даты, from ≤ to, период не длиннее 366 дней
+export function parseDateRange(query: unknown, today: string): DateRange {
+  const q = (query ?? {}) as Record<string, unknown>
+  const fields: Record<string, string> = {}
+  const from = typeof q.from === 'string' ? q.from : ''
+  const to = typeof q.to === 'string' ? q.to : ''
+  if (!isCalendarDate(from)) fields.from = 'Дата начала в формате YYYY-MM-DD'
+  if (!isCalendarDate(to)) fields.to = 'Дата конца в формате YYYY-MM-DD'
+  if (Object.keys(fields).length > 0) {
+    throw validationError('Укажите период: from и to', fields)
   }
-  const items = (value as { items?: unknown }).items
-  if (!Array.isArray(items) || items.length > MAX_ITEMS) {
-    throw new HttpError(
-      400,
-      'VALIDATION_ERROR',
-      `items должен быть массивом до ${MAX_ITEMS} элементов`,
-    )
+  if (from > to) {
+    throw validationError('Начало периода позже конца', { from: 'Должно быть не позже to' })
   }
-  if (!items.every(isSummaryAssignment)) {
-    throw new HttpError(
-      400,
-      'VALIDATION_ERROR',
-      'Проверьте поля элементов: status — todo, in_progress или done; dueDate — YYYY-MM-DD или null',
-    )
+  const days = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000 + 1
+  if (days > MAX_RANGE_DAYS) {
+    throw validationError(`Период не длиннее ${MAX_RANGE_DAYS} дней`, { to: 'Слишком длинный период' })
   }
-  // ЛР 8: копируем только нужные поля — лишние свойства не идут дальше
-  return items.map(({ status, dueDate }) => ({ status, dueDate }))
+  return { from, to, today }
+}
+
+// ЛР 9: размер страницы ответа (меньше или равен лимиту API проекта)
+export const SUMMARY_PAGE_SIZE = 500
+
+// ЛР 9: загрузка ВСЕХ разрешённых строк периода постранично
+// RLS сама оставляет только строки владельца — userId из query не передаётся
+// order по id делает страницы стабильными; цикл заканчивается на неполной странице
+export async function loadAllAssignmentsForSummary(
+  supabase: SupabaseClient,
+  range: DateRange,
+  pageSize: number = SUMMARY_PAGE_SIZE,
+): Promise<SummaryAssignment[]> {
+  const result: SummaryAssignment[] = []
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await supabase
+      .from('assignments')
+      .select('id, status, due_date')
+      .gte('due_date', range.from)
+      .lte('due_date', range.to)
+      .order('id')
+      .range(from, from + pageSize - 1) // границы range включительные
+    if (error) throw mapSupabaseError(error)
+    const rows = (data ?? []) as { status: SummaryAssignment['status']; due_date: string | null }[]
+    result.push(...rows.map((row) => ({ status: row.status, dueDate: row.due_date })))
+    if (rows.length < pageSize) return result
+  }
 }

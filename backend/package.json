@@ -2,16 +2,17 @@
   "name": "backend",
   "version": "1.0.0",
   "private": true,
-  "description": "ЛР 8: Node API сводки заданий (Express + TypeScript)",
+  "description": "ЛР 8–9: Node API (Express + TypeScript) — сводка и создание заданий через Supabase",
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "typecheck": "tsc --noEmit",
     "build": "tsc",
     "start": "node dist/index.js",
-    "test": "npm run build && node --test dist/summary.test.js dist/http.test.js"
+    "test": "npm run build && node --test dist/summary.test.js dist/validation.test.js dist/http.test.js"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "cors": "^2.8.6",
     "express": "^5.3.0"
   },

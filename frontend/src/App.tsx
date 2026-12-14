@@ -16,6 +16,8 @@ export default function App() {
   const auth = useAuth()
   // ЛР 6: id вошедшего пользователя ('' — гость)
   const userId = auth.status === 'authenticated' ? auth.session.user.id : ''
+  // ЛР 9: access token текущей сессии для Node API (обновляется вместе с Session при refresh)
+  const accessToken = auth.status === 'authenticated' ? auth.session.access_token : ''
 
   // --- ЛР 7: общий список убран из App — страницы сами загружают данные ---
   // --- ЛР 7: key={userId} — при смене аккаунта страница создаётся заново,
@@ -31,11 +33,11 @@ export default function App() {
         <Route element={<RequireAuth auth={auth} />}>
           <Route
             path="assignments"
-            element={<AssignmentsPage key={userId} userId={userId} />}
+            element={<AssignmentsPage key={userId} userId={userId} accessToken={accessToken} />}
           />
           <Route
             path="assignments/new"
-            element={<NewAssignmentPage key={userId} />}
+            element={<NewAssignmentPage key={userId} accessToken={accessToken} />}
           />
           <Route
             path="assignments/:id"
