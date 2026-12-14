@@ -2,7 +2,7 @@
 
 import { createApp } from './app.js'
 
-// ЛР 8: подхватываем backend/.env, если он есть (необязателен — есть значения по умолчанию)
+// ЛР 8: подхватываем backend/.env
 try {
   process.loadEnvFile()
 } catch {

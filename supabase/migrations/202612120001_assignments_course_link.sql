@@ -24,5 +24,4 @@ create index if not exists assignments_course_id_idx
 create index if not exists assignments_owner_due_date_idx
   on public.assignments(owner_id, due_date);
 
--- Дочерней личной таблицы в теме нет: courses — публичный справочник,
--- поэтому шаг 3 методички (политики дочерней таблицы) не требуется.
+-- Дочерней личной таблицы в теме нет: courses — публичный справочник
